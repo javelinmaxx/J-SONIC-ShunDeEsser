@@ -96,9 +96,9 @@ Data: [detail-bandwidth.csv](detail-bandwidth.csv),
 Reproduce:
 
 ```bash
-ShunDeEssTests --spectrum-previews /tmp/shun-previews
+ShunDeEsserTests --spectrum-previews /tmp/shun-previews
 # Copy the two measured CSV files to this Reports directory, then:
-python3 projects/ShunDeEss/Tests/generate_spectrum_report.py
+python3 projects/ShunDeEsser/Tests/generate_spectrum_report.py
 ```
 '''
 (root / 'detail-bandwidth.md').write_text(report)
