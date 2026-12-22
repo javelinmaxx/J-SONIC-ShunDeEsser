@@ -1,5 +1,18 @@
 # Shun De-Esser
 
+[Download Shun De-Esser](https://github.com/javelinmaxx/J-SONIC-ShunDeEsser/releases/latest) · [Suite](https://github.com/javelinmaxx/J-SONIC-Processor-Suite) · [Build guide](https://github.com/javelinmaxx/J-SONIC-Processor-Suite/blob/master/docs/BUILDING.md)
+
+Build this project in the suite at `projects/ShunDeEsser`. The parent checkout provides
+JUCE, shared DSP and UI components, and plugin versions. Run build commands from
+the suite root.
+
+```sh
+git clone --recurse-submodules --shallow-submodules --depth 1 https://github.com/javelinmaxx/J-SONIC-Processor-Suite.git
+cd J-SONIC-Processor-Suite
+cmake -S projects/ShunDeEsser -B build/ShunDeEsser -DCMAKE_BUILD_TYPE=Release
+cmake --build build/ShunDeEsser --config Release --target ShunDeEsser_VST3
+```
+
 Only the selected attenuator runs: Wideband uses the shelf, Split-band uses
 the bell, and Brilliant/Smooth use the shelf plus detail bands. Detector Listen
 suspends the unused attenuators and detail FFT. The input analysis history stays
@@ -136,4 +149,4 @@ The generator also writes `Tests/Reports/wide-split-pulse-test-report.png` and
 `Tests/Reports/smart-detector-q-report.png`, with matching PDF reports.
 
 JUCE is provided by the parent repository. For system requirements, see the
-root [README](../../README.md).
+root [README](https://github.com/javelinmaxx/J-SONIC-Processor-Suite/blob/master/README.md).
