@@ -1,6 +1,5 @@
 #include "../../Shared/DisplaySmoothing.h"
 #include "PluginEditor.h"
-#include "../../Shared/EditorScaling.h"
 #include "../../Shared/PanelSurface.h"
 #include "../../Shared/AnalogToggleHardware.h"
 #include "../../Shared/EditorTooltips.h"
@@ -337,7 +336,12 @@ ShunDeEsserEditor::ShunDeEsserEditor (ShunDeEsserProcessor& p)
     bypass.snapToState();
     applyTheme();
     lastTick = juce::Time::getMillisecondCounterHiRes() * 0.001;
-    editorScaling::enable (*this, designWidth, designHeight);
+    folding.enable (*this, p.parameters, designWidth, designHeight,
+    {
+        { "DETECTOR", {24,464,300,212} },
+        { "ATTENUATOR", {24,688,300,116} },
+        { "BREATH", {344,592,180,116} }
+    }, {334,90,592,0});
     gpu.attach (*this);
     responseHint.setTooltip ("Shows the stereo input spectrum from minus 120 to 0 dBFS behind the response curves, with active Brilliant restoration or Smooth suppression bands shaded in gold.");
     addAndMakeVisible (responseHint);
@@ -348,8 +352,12 @@ ShunDeEsserEditor::ShunDeEsserEditor (ShunDeEsserProcessor& p)
 void ShunDeEsserEditor::paint (juce::Graphics& g)
 {
     g.fillAll (theme.background);
+    folding.paint (g, [&] { paintContent (g); });
+}
+
+void ShunDeEsserEditor::paintContent (juce::Graphics& g)
+{
     g.saveState();
-    g.addTransform (editorScaling::transform (*this, designWidth, designHeight));
     g.setGradientFill (juce::ColourGradient (theme.background.brighter (0.015f), 0, 0,
         theme.background.darker (0.06f), 0, static_cast<float> (designHeight), false));
     g.fillRect (0, 0, designWidth, designHeight);
@@ -359,15 +367,16 @@ void ShunDeEsserEditor::paint (juce::Graphics& g)
     drawBrushedMetalPanel (g, { 24, 140, 300, 252 }, 10, theme.card, theme.grid);
     drawAnalogPanel (g, { 24, 514, 300, 212 }, 10, theme.card, theme.grid);
     drawAnalogPanel (g, { 24, 738, 300, 116 }, 10, theme.card, theme.grid);
-    drawAnalogPanel (g, { 344, 642, 180, 212 }, 10, theme.card, theme.grid);
+    const float outputTop = folding.open (2) ? 642.f : 758.f;
+    drawAnalogPanel (g, {344, outputTop, 180, 854.f-outputTop}, 10, theme.card, theme.grid);
     g.setColour (theme.text);
     g.setFont (juce::FontOptions (13.0f).withStyle ("bold"));
     g.drawText ("DE-ESSER", 38, 148, 250, 20, juce::Justification::centredLeft);
     g.drawText ("DETECTOR", 38, 522, 250, 18, juce::Justification::centredLeft);
     g.drawText ("ATTENUATOR", 38, 746, 250, 18, juce::Justification::centredLeft);
     g.drawText ("BREATH / OUTPUT", 358, 650, 152, 18, juce::Justification::centredLeft);
-    paintResponseDisplay (g);
-    paintMeter (g);
+    if (g.clipRegionIntersects ({24,390,300,105})) paintResponseDisplay (g);
+    if (g.clipRegionIntersects (meterBounds)) paintMeter (g);
     g.restoreState();
     g.restoreState();
 }
@@ -699,7 +708,7 @@ void ShunDeEsserEditor::resized()
     algorithmLabel.setBounds (205, up (798) + 3, 112, 16);
     algorithm.setBounds (205, up (798) + 19, 112, 65);
 
-    const auto scale = editorScaling::transform (*this, designWidth, designHeight);
+    const auto scale = folding.scale();
     comparison.setBounds (24, 54, designWidth - 48, suitePresets::Strip::barHeight);
     comparison.setTransform (scale);
     titleHint.setTransform (scale);
@@ -712,6 +721,7 @@ void ShunDeEsserEditor::resized()
     algorithmLabel.setTransform (scale);
     for (auto& slider : sliders) slider.setTransform (scale);
     for (auto& label : labels) label.setTransform (scale);
+    folding.layout();
 }
 
 void ShunDeEsserEditor::timerCallback()
@@ -722,7 +732,7 @@ void ShunDeEsserEditor::timerCallback()
     bypass.advance (elapsed);
     processor.setSpectrumVisible (isShowing());
     if (isShowing()) updateSpectrum (elapsed);
-    repaint (editorScaling::repaintArea (*this, designWidth, designHeight, {24, 340, 300, 105}));
+    repaint (folding.repaintArea ({24, 340, 300, 105}));
     const auto spectral = processor.parameters.getRawParameterValue ("smart")->load() >= 0.5f;
     const auto split = processor.parameters.getRawParameterValue ("mode")->load() >= 0.5f;
     const auto detector = processor.parameters.getRawParameterValue ("relative")->load() >= 0.5f ? 2
@@ -737,16 +747,14 @@ void ShunDeEsserEditor::timerCallback()
         algorithm.setValue (spectral ? (split ? 3 : 2) : (split ? 1 : 0), juce::dontSendNotification);
         lastSpectralMode = spectral;
         lastSplitMode = split;
-        repaint (editorScaling::repaintArea (*this, designWidth, designHeight,
-                                            { 24, 340, 300, 125 }));
+        repaint (folding.repaintArea ({ 24, 340, 300, 125 }));
     }
     const auto rawValue = processor.reduction.load (std::memory_order_relaxed);
     const auto reduction = std::isfinite (rawValue) ? std::clamp (rawValue, 0.0f, 18.0f) : 0.0f;
     traceReduction = displaySmoothing::follow (traceReduction, reduction, elapsed);
     displayedReduction = std::max (traceReduction, displayedReduction * std::exp (-elapsed / 0.25f));
     history.push (now, traceReduction);
-    repaint (editorScaling::repaintArea (*this, designWidth, designHeight,
-                                        meterBounds.translated (0, -50)));
+    repaint (folding.repaintArea (meterBounds.translated (0, -50)));
 }
 
 void ShunDeEsserEditor::applyTheme()
